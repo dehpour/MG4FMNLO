@@ -3483,7 +3483,16 @@ class HelasMatrixElement(base_objects.PhysicsObject):
                            other['identical_particle_factor'] or \
                self['diagrams'] != other['diagrams']:
             return False
-        return True
+        # FMNLO change: two matrix elements are never treated as identical,
+        # so MG5 does not merge subprocesses that have the same diagrams
+        # up to the quark flavour (for example u u~ > u u~ and d d~ > d d~).
+        # FMNLO needs every subprocess kept on its own to know the flavours
+        # of the outgoing partons.
+        # This is the change asked for in FMNLO's mgen/mgen.sh
+        # (line 3486 of the original file).
+        #return True
+        return False
+        # end of FMNLO change
 
     def __ne__(self, other):
         """Overloading the nonequality operator, to make comparison easy"""
