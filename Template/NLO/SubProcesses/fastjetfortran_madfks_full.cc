@@ -47,6 +47,12 @@ namespace fwrapper {
 
   /// helper routine to transfer fortran input particles into 
   void amcatnlo_transfer_input_particles(const double * p, const int & npart) {
+    // FMNLO change: switch off the FastJet banner. FastJet prints it to
+    // stdout at the first clustering, so it lands in the job log next to
+    // FMNLO's x/Q grid, and mgen.sh copies it into the .fmg file, which
+    // FMNLO then cannot read.
+    ClusterSequence::set_fastjet_banner_stream(0);
+    // end of FMNLO change
     input_particles.resize(0);
     input_particles.reserve(npart);
     for (int i=0; i<npart; i++) {
