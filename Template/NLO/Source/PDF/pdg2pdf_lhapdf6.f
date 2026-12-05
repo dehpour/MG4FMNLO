@@ -53,6 +53,22 @@ C
       data imemlast/20*-99/
       data isetlast/20*-99/
       data i_replace/20/
+c beam-PDF change: a separate PDF on beam 2. setrun (Source/setrun.f)
+c sets beam2set = 2 and beam2name when the run_card has two sets in
+c lhaid, both with reweight_pdf False. iset0 is the LHAPDF set that is
+c current when this function is called; it is made current again
+c before returning, because alpha_s (alfas_functions_lhapdf6.f) and the
+c other calls use the current set. beam2ready says whether set 2 is
+c already loaded.
+      integer beam2set
+      common /beam2pdf_i/ beam2set
+      character*100 beam2name
+      common /beam2pdf_c/ beam2name
+      integer iset0
+      logical beam2ready
+      save beam2ready
+      data beam2ready/.false./
+c end of beam-PDF change
 
       if (ih.eq.0) then
 c     Lepton collisions (no PDF). 
@@ -95,9 +111,29 @@ C         stop 1
       endif
 
 c     Determine the iset used in lhapdf
-      call getnset(iset)
+c beam-PDF change: beam 2 takes LHAPDF set 2, every other call the
+c current set. Set 2 (member 0) is loaded at the first call for beam 2.
+c ibeam is 1 or 2 (or -1, -2 in the reweighting code) and is the beam,
+c also for mirrored processes. Original line:
+c      call getnset(iset)
+      call getnset(iset0)
+      iset=iset0
+      if (beam2set.eq.2 .and. iabs(ibeam).eq.2) then
+         if (.not.beam2ready) then
+            write(*,*) 'Loading the PDF of beam 2: ',trim(beam2name)
+            call initpdfsetbynamem(2,beam2name)
+            call InitPDFm(2,0)
+            beam2ready=.true.
+         endif
+         iset=2
+      endif
+c end of beam-PDF change
 c     Determine the member of the set (function of lhapdf)
       call getnmem(iset,imem)
+c beam-PDF change: getnmem (and InitPDFm above) made iset the current
+c set; iset0 is made current again
+      call setnset(iset0)
+c end of beam-PDF change
 
       iporg=ipart
       ireuse = 0
@@ -137,6 +173,11 @@ c Calculated a new value: replace the value computed longest ago
 c     Call lhapdf and give the current values to the arrays that should
 c     be saved
       call evolvepartm(iset,ipart,x,xmu,pdg2pdf)
+c beam-PDF change: evolvepartm made iset the current set; iset0 is made
+c current again. The saved values above are found again only for the
+c same set (isetlast), so beam 1 and beam 2 values are never mixed.
+      call setnset(iset0)
+c end of beam-PDF change
       pdg2pdf=pdg2pdf/x
       pdflast(i_replace)=pdg2pdf
       xlast(i_replace)=x

@@ -37,6 +37,15 @@ c
 c jet-rate distance. To be set to 1 for FxFx
       double precision D
       common/to_dj/D
+c beam-PDF change: switch and set name for a separate PDF on beam 2.
+c beam2set = 2 means that beam 2 uses LHAPDF set number 2, whose name
+c is beam2name; beam2set = 0 means the usual MG5 behaviour. The same
+c common blocks are in PDF/pdg2pdf_lhapdf6.f, which does the work.
+      integer beam2set
+      common /beam2pdf_i/ beam2set
+      character*100 beam2name
+      common /beam2pdf_c/ beam2name
+c end of beam-PDF change
 c Include all the parameters set in the run_card.dat
 
       include 'run_card.inc'
@@ -50,9 +59,33 @@ c Determine if there is a need to do scale and/or PDF reweighting
             exit
          endif
       enddo
+c beam-PDF change: exactly two sets in lhaid, both with reweight_pdf
+c False, mean one PDF per beam: beam 1 takes the first set, beam 2 the
+c second. In this case the second set is not used for reweighting, so
+c MG5 makes no extra weights and the output keeps the layout of a run
+c with one set. Any other lhaid list keeps the usual MG5 meaning.
+      beam2set=0
+      beam2name=' '
+      if (lhaPDFid(0).eq.2) then
+         if (.not.lpdfvar(1) .and. .not.lpdfvar(2)) then
+            beam2set=2
+            beam2name=lhaPDFsetname(2)
+            write(*,*) 'Beam 1 PDF: ',trim(lhaPDFsetname(1))
+            write(*,*) 'Beam 2 PDF: ',trim(lhaPDFsetname(2))
+         else
+            write(*,*) 'Two PDF sets with reweight_pdf True:'/
+     &           /' both beams use the first set, the second set'/
+     &           /' is only a reweighting set'
+         endif
+      endif
+c end of beam-PDF change
       do_rwgt_pdf=.false.
       do i=1,lhaPDFid(0)
-         if (lpdfvar(i) .or. lhaPDFid(0).gt.1) then
+c beam-PDF change: no reweighting because of a second set when that set
+c is the PDF of beam 2; original line:
+c         if (lpdfvar(i) .or. lhaPDFid(0).gt.1) then
+         if (lpdfvar(i) .or. (lhaPDFid(0).gt.1.and.beam2set.eq.0)) then
+c end of beam-PDF change
             do_rwgt_pdf=.true.
             exit
          endif
@@ -140,6 +173,13 @@ C Fill common block for Les Houches init info
          enddo
          if (abs(lpp(1)).eq.1 .or. abs(lpp(2)).eq.1)
      $       call get_pdfup(pdlabel,pdfgup,pdfsup,lhaid)
+c beam-PDF change: the Les Houches header names the set of each beam.
+c No line is removed here. get_pdfup (above) sets pdfsup(1) and
+c pdfsup(2) both to lhaid, the first set; with a beam-2 PDF the line
+c below overwrites pdfsup(2) with the second set. It changes only this
+c header value, not the PDFs used in the computation.
+         if (beam2set.eq.2) pdfsup(2)=lhaPDFid(2)
+c end of beam-PDF change
       endif
 c Fill the nmemPDF(i) array with the number of PDF error set. This we
 c get from LHAPDF.
